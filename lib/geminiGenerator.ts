@@ -1,12 +1,20 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
+let genAI: any = null;
 
-const apiKey = process.env.GOOGLE_API_KEY;
+try {
+  // @ts-ignore - Google Generative AI 패키지는 선택사항
+  const { GoogleGenerativeAI } = require('@google/generative-ai');
+  const apiKey = process.env.GOOGLE_API_KEY;
 
-if (!apiKey) {
-  console.warn('⚠️ GOOGLE_API_KEY not set. Gemini features will be disabled.');
+  if (apiKey) {
+    genAI = new GoogleGenerativeAI(apiKey);
+    console.log('✅ Gemini API initialized');
+  } else {
+    console.warn('⚠️ GOOGLE_API_KEY not set. Gemini features will be disabled.');
+  }
+} catch (error) {
+  console.warn('⚠️ @google/generative-ai not installed. Gemini features disabled.');
+  console.warn('   Run: npm install @google/generative-ai');
 }
-
-const genAI = apiKey ? new GoogleGenerativeAI(apiKey) : null;
 
 export async function generateCourseDescription(
   courseName: string,

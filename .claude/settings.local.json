@@ -8,7 +8,11 @@
       "Bash(git commit -m '초기 프로젝트 설정: 직무별 교육 과정 추천 대시보드 *)",
       "Bash(git config *)",
       "Bash(git push *)",
-      "Bash(curl -s http://localhost:3000)"
+      "Bash(curl -s http://localhost:3000)",
+      "Bash(git commit -m ' *)",
+      "Bash(npm install *)",
+      "PowerShell(try { $response = Invoke-WebRequest http://localhost:3000 -TimeoutSec 5; if \\($response.StatusCode -eq 200\\) { Write-Host \"✅ Dev 서버 실행 중!\" } } catch { Write-Host \"❌ Dev 서버가 실행 중이 아닙니다\" })",
+      "PowerShell(Start-Sleep -Seconds 8; try { $response = Invoke-WebRequest http://localhost:3000 -TimeoutSec 5; Write-Host \"✅ Dev 서버 실행 중! \\(상태: $\\($response.StatusCode\\)\\)\" } catch { Write-Host \"⏳ 서버 시작 중...\" })"
     ]
   }
 }
