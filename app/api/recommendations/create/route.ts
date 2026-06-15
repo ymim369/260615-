@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { parseJobsFile, parseCoursesFile, validateParsedData } from '@/lib/fileParser';
 import { supabase } from '@/lib/supabase';
+import { generateRecommendationReason } from '@/lib/geminiGenerator';
 
 export async function POST(request: NextRequest) {
   try {
@@ -106,18 +107,33 @@ export async function POST(request: NextRequest) {
           .sort((a: any, b: any) => b.score - a.score)
           .slice(0, 10);
 
-        // 추천 저장
-        topRecommendations.forEach((course: any, index: number) => {
+        // 추천 저장 (Gemini로 이유 생성)
+        for (let index = 0; index < topRecommendations.length; index++) {
+          const course = topRecommendations[index];
+
+          // 매칭된 키워드 추출
+          const matchedKeywords = jobKeywords.filter((keyword: string) => {
+            const courseText = `${course.name} ${course.description} ${course.keywords}`.toLowerCase();
+            return courseText.includes(keyword.toLowerCase());
+          });
+
+          // Gemini로 추천 이유 생성 (병렬 처리 사용 가능)
+          const aiReason = await generateRecommendationReason(
+            course.name,
+            job.name,
+            matchedKeywords.slice(0, 3)
+          );
+
           recommendations.push({
             batch_id: batchId,
             job_id: job.id,
             course_id: course.id,
             rank: index + 1,
             match_score: Math.round(course.score),
-            recommendation_reason: `키워드 매칭도: ${Math.round(course.score)}% - ${job.name} 직무에 추천합니다.`,
+            recommendation_reason: `${aiReason} (일치도: ${Math.round(course.score)}%)`,
             html_output: null,
           });
-        });
+        }
       }
 
       // 추천 저장
