@@ -10,6 +10,7 @@ interface ResultsViewProps {
 
 export default function ResultsView({ data, onNewRequest }: ResultsViewProps) {
   const [loading, setLoading] = useState<{ [key: string]: boolean }>({});
+  const [selectedJobIndex, setSelectedJobIndex] = useState(0);
 
   const handleDownload = async (type: 'excel' | 'html' | 'all-html') => {
     setLoading(prev => ({ ...prev, [type]: true }));
@@ -22,8 +23,8 @@ export default function ResultsView({ data, onNewRequest }: ResultsViewProps) {
 
       if (type === 'html' || type === 'all-html') {
         // HTML은 클라이언트에서 생성해서 다운로드
-        const firstJob = data?.jobs?.[0];
-        if (!firstJob) {
+        const selectedJob = data?.jobs?.[selectedJobIndex];
+        if (!selectedJob) {
           alert('데이터가 없습니다');
           return;
         }
@@ -34,7 +35,7 @@ export default function ResultsView({ data, onNewRequest }: ResultsViewProps) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${firstJob.jobName} - 학습 경로</title>
+  <title>${selectedJob.jobName} - 학습 경로</title>
   <style>
     body { font-family: 'Noto Sans KR', sans-serif; margin: 20px; background: #f5f5f5; }
     .container { max-width: 800px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
@@ -49,11 +50,11 @@ export default function ResultsView({ data, onNewRequest }: ResultsViewProps) {
 </head>
 <body>
   <div class="container">
-    <h1>📚 ${firstJob.jobName} - 추천 학습 경로</h1>
+    <h1>📚 ${selectedJob.jobName} - 추천 학습 경로</h1>
     <p>신입사원을 위한 맞춤형 유데미 과정 10개를 추천합니다.</p>
 
     <div>
-      ${firstJob.recommendations
+      ${selectedJob.recommendations
         .map(
           (rec: any) => `
       <div class="course">
@@ -96,7 +97,7 @@ export default function ResultsView({ data, onNewRequest }: ResultsViewProps) {
         const downloadUrl = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = downloadUrl;
-        a.setAttribute('download', `${firstJob.jobName}_학습경로.html`);
+        a.setAttribute('download', `${selectedJob.jobName}_학습경로.html`);
         document.body.appendChild(a);
         a.click();
         window.URL.revokeObjectURL(downloadUrl);
@@ -175,6 +176,23 @@ export default function ResultsView({ data, onNewRequest }: ResultsViewProps) {
           <p className="text-green-700 text-sm mt-2">
             직무: <strong>{data?.jobCount || 0}개</strong> | 추천 과정: <strong>{data?.totalRecommendations || 0}개</strong>
           </p>
+        </div>
+
+        <div className="mb-6">
+          <label className="block text-sm font-semibold text-gray-700 mb-2">
+            📌 직무 선택
+          </label>
+          <select
+            value={selectedJobIndex}
+            onChange={(e) => setSelectedJobIndex(parseInt(e.target.value))}
+            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-hyundai-blue"
+          >
+            {data?.jobs?.map((job: any, index: number) => (
+              <option key={index} value={index}>
+                {job.jobName} ({job.recommendations.length}개 과정)
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
