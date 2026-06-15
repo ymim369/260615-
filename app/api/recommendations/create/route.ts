@@ -75,15 +75,70 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 추천 엔진은 별도 API에서 처리하도록 변경
-    // 여기서는 배치 정보만 반환
+    // 추천 생성 (간단한 매칭)
+    if (savedJobs && savedCourses) {
+      const recommendations: any[] = [];
+
+      for (const job of savedJobs) {
+        const jobKeywords = (job.keywords || job.duties || '').split(/[\s,]+/).filter((k: string) => k.length > 1);
+
+        // 각 과정에 점수 계산
+        const coursesWithScores = (savedCourses as any[]).map((course) => {
+          const courseKeywords = (course.keywords || '').split(/[\s,]+/).filter((k: string) => k.length > 1);
+          const courseText = `${course.name} ${course.description} ${course.keywords}`.toLowerCase();
+
+          let matches = 0;
+          jobKeywords.forEach((keyword: string) => {
+            if (courseText.includes(keyword.toLowerCase())) matches++;
+          });
+
+          const score = jobKeywords.length > 0 ? (matches / jobKeywords.length) * 100 : 0;
+          const difficultyBonus = course.difficulty === 'Beginner' ? 20 : course.difficulty === 'Intermediate' ? 10 : 0;
+
+          return {
+            ...course,
+            score: Math.min(100, score + difficultyBonus),
+          };
+        });
+
+        // 상위 10개 선택
+        const topRecommendations = coursesWithScores
+          .sort((a: any, b: any) => b.score - a.score)
+          .slice(0, 10);
+
+        // 추천 저장
+        topRecommendations.forEach((course: any, index: number) => {
+          recommendations.push({
+            batch_id: batchId,
+            job_id: job.id,
+            course_id: course.id,
+            rank: index + 1,
+            match_score: Math.round(course.score),
+            recommendation_reason: `키워드 매칭도: ${Math.round(course.score)}% - ${job.name} 직무에 추천합니다.`,
+            html_output: null,
+          });
+        });
+      }
+
+      // 추천 저장
+      if (recommendations.length > 0) {
+        const { error: recError } = await supabase
+          .from('recommendations')
+          .insert(recommendations);
+
+        if (recError) {
+          console.error('Recommendations insert error:', recError);
+        }
+      }
+    }
+
     return NextResponse.json(
       {
         success: true,
         batchId,
         jobsCount: savedJobs?.length || 0,
         coursesCount: savedCourses?.length || 0,
-        message: '데이터 저장 완료. 추천 엔진 처리 중...',
+        message: '데이터 저장 및 추천 생성 완료!',
       },
       { status: 200 }
     );

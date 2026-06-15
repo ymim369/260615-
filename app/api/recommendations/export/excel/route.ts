@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { generateExcelFile, generateFileName } from '@/lib/excelGenerator';
 import { supabase } from '@/lib/supabase';
+
+const XLSX = require('xlsx');
 
 export async function GET(request: NextRequest) {
   try {
@@ -42,29 +43,52 @@ export async function GET(request: NextRequest) {
         groupedByJob.set(jobName, []);
       }
       groupedByJob.get(jobName).push({
-        rank: rec.rank,
-        courseName: rec.courses.name,
-        instructor: rec.courses.instructor,
-        category: rec.courses.category,
-        difficulty: rec.courses.difficulty,
-        description: rec.courses.description,
-        targetAudience: rec.courses.target_audience,
-        reason: rec.recommendation_reason,
-        score: rec.match_score,
-        url: rec.courses.url,
+        '순위': rec.rank,
+        '과정명': rec.courses.name,
+        '강사': rec.courses.instructor,
+        '카테고리': rec.courses.category,
+        '난이도': rec.courses.difficulty,
+        '개요': rec.courses.description,
+        '수강 권장': rec.courses.target_audience,
+        '추천 이유': rec.recommendation_reason,
+        '일치도': rec.match_score,
+        'URL': rec.courses.url || '',
       });
     });
 
-    // Excel 생성
-    const excelData = Array.from(groupedByJob.entries()).map(([jobName, recs]) => ({
-      jobName,
-      recommendations: recs,
+    // Excel 파일 생성 (XLSX 사용)
+    const workbook = XLSX.utils.book_new();
+
+    // 요약 시트
+    const summaryData = Array.from(groupedByJob.entries()).map(([jobName, recs]) => ({
+      '직무명': jobName,
+      '추천 과정 수': recs.length,
     }));
+    const summarySheet = XLSX.utils.json_to_sheet(summaryData);
+    XLSX.utils.book_append_sheet(workbook, summarySheet, '요약');
 
-    const buffer = await generateExcelFile(excelData);
-    const fileName = generateFileName();
+    // 각 직무별 시트
+    Array.from(groupedByJob.entries()).forEach(([jobName, recs]) => {
+      const safeSheetName = jobName.substring(0, 31);
+      const sheet = XLSX.utils.json_to_sheet(recs);
+      XLSX.utils.book_append_sheet(workbook, sheet, safeSheetName);
+    });
 
-    return new NextResponse(buffer as any, {
+    // Buffer로 변환
+    const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'buffer' });
+
+    const now = new Date();
+    const dateStr = now
+      .toLocaleDateString('ko-KR', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      })
+      .replace(/\./g, '');
+
+    const fileName = `추천과정_${dateStr}.xlsx`;
+
+    return new NextResponse(excelBuffer, {
       status: 200,
       headers: {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

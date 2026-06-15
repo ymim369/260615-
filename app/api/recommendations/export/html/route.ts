@@ -94,26 +94,26 @@ export async function GET(request: NextRequest) {
         },
       });
     } else {
-      // 모든 이메일 템플릿을 ZIP으로 묶기
-      const zip = new JSZip();
+      // 첫 번째 직무의 메일 템플릿만 다운로드
+      if (jobsArray.length === 0) {
+        return NextResponse.json(
+          { error: '데이터가 없습니다' },
+          { status: 404 }
+        );
+      }
 
-      jobsArray.forEach(job => {
-        const html = generateEmailTemplate(job.jobName, job.recommendations);
-        const fileName = `${job.jobName}_학습경로.html`;
-        zip.file(fileName, html);
-      });
+      const firstJob = jobsArray[0];
+      const html = generateEmailTemplate(firstJob.jobName, firstJob.recommendations);
 
-      // 대시보드도 포함
-      const dashboardHtml = generateDashboardHTML(jobsArray, batchId);
-      zip.file('대시보드.html', dashboardHtml);
+      // Buffer로 인코딩
+      const buffer = Buffer.from(html, 'utf-8');
 
-      const zipBuffer = await zip.generateAsync({ type: 'arraybuffer' });
-
-      return new NextResponse(zipBuffer as any, {
+      return new Response(buffer, {
         status: 200,
         headers: {
-          'Content-Type': 'application/zip',
-          'Content-Disposition': 'attachment; filename="HTML_추천_결과.zip"',
+          'Content-Type': 'text/html; charset=utf-8',
+          'Content-Disposition': `attachment; filename="${encodeURI(firstJob.jobName)}_학습경로.html"`,
+          'Content-Length': buffer.length.toString(),
         },
       });
     }

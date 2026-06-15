@@ -5,7 +5,10 @@
       "PowerShell(cd \"C:\\\\Users\\\\user\\\\Downloads\\\\vibe\"; $env:Path += \";C:\\\\Program Files\\\\nodejs\"; npm run build 2>&1 | Select-Object -Last 50)",
       "Bash(git remote *)",
       "Bash(git add *)",
-      "Bash(git commit -m '초기 프로젝트 설정: 직무별 교육 과정 추천 대시보드 *)"
+      "Bash(git commit -m '초기 프로젝트 설정: 직무별 교육 과정 추천 대시보드 *)",
+      "Bash(git config *)",
+      "Bash(git push *)",
+      "Bash(curl -s http://localhost:3000)"
     ]
   }
 }

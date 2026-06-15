@@ -20,39 +20,115 @@ export default function ResultsView({ data, onNewRequest }: ResultsViewProps) {
         return;
       }
 
-      let url = `/api/recommendations/export/${type === 'excel' ? 'excel' : 'html'}?batchId=${batchId}`;
-
-      if (type === 'all-html') {
-        url = `/api/recommendations/export/html?batchId=${batchId}&type=all`;
-      } else if (type === 'html') {
-        url = `/api/recommendations/export/html?batchId=${batchId}&type=email`;
-      }
-
-      const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error('다운로드 실패');
-      }
-
-      const blob = await response.blob();
-      const downloadUrl = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = downloadUrl;
-
-      // 파일명 설정
-      const contentDisposition = response.headers.get('content-disposition');
-      let filename = 'download';
-      if (contentDisposition) {
-        const match = contentDisposition.match(/filename[^;=\n]*=(?:(["\']?)([^"\']*)\1|([^;\n]*);?)/);
-        if (match) {
-          filename = decodeURIComponent(match[2] || match[3]);
+      if (type === 'html' || type === 'all-html') {
+        // HTML은 클라이언트에서 생성해서 다운로드
+        const firstJob = data?.jobs?.[0];
+        if (!firstJob) {
+          alert('데이터가 없습니다');
+          return;
         }
-      }
 
-      a.setAttribute('download', filename);
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(downloadUrl);
-      document.body.removeChild(a);
+        // 간단한 HTML 생성
+        const htmlContent = `<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${firstJob.jobName} - 학습 경로</title>
+  <style>
+    body { font-family: 'Noto Sans KR', sans-serif; margin: 20px; background: #f5f5f5; }
+    .container { max-width: 800px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+    h1 { color: #003478; border-bottom: 3px solid #FF6B35; padding-bottom: 10px; }
+    .course { background: #f9f9f9; border-left: 4px solid #003478; padding: 15px; margin: 15px 0; border-radius: 4px; }
+    .course h3 { margin: 0 0 8px 0; color: #003478; }
+    .course-info { font-size: 13px; color: #666; margin: 5px 0; }
+    .badge { display: inline-block; padding: 4px 8px; background: #FF6B35; color: white; border-radius: 3px; font-size: 12px; margin: 5px 0; }
+    a { color: #FF6B35; text-decoration: none; font-weight: bold; }
+    a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>📚 ${firstJob.jobName} - 추천 학습 경로</h1>
+    <p>신입사원을 위한 맞춤형 유데미 과정 10개를 추천합니다.</p>
+
+    <div>
+      ${firstJob.recommendations
+        .map(
+          (rec: any) => `
+      <div class="course">
+        <h3>#${rec.rank} ${rec.courses.name}</h3>
+        <div class="course-info">
+          <strong>강사:</strong> ${rec.courses.instructor}
+        </div>
+        <div class="course-info">
+          <strong>카테고리:</strong> ${rec.courses.category}
+          <span class="badge">${rec.courses.difficulty}</span>
+        </div>
+        <div class="course-info">
+          <strong>개요:</strong> ${rec.courses.description}
+        </div>
+        <div class="course-info">
+          <strong>추천 대상:</strong> ${rec.courses.target_audience}
+        </div>
+        <div class="course-info">
+          <strong>추천 이유:</strong> ${rec.recommendation_reason}
+        </div>
+        <div style="margin-top: 10px;">
+          <a href="${rec.courses.url || '#'}" target="_blank">🔗 지금 수강하기</a>
+        </div>
+      </div>
+      `
+        )
+        .join('')}
+    </div>
+
+    <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #ddd; font-size: 12px; color: #999;">
+      <p>생성일: ${new Date().toLocaleString('ko-KR')}</p>
+      <p>현대오토에버 신입사원 교육 프로그램</p>
+    </div>
+  </div>
+</body>
+</html>`;
+
+        // Blob으로 변환해서 다운로드
+        const blob = new Blob([htmlContent], { type: 'text/html; charset=utf-8' });
+        const downloadUrl = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = downloadUrl;
+        a.setAttribute('download', `${firstJob.jobName}_학습경로.html`);
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(downloadUrl);
+        document.body.removeChild(a);
+      } else {
+        // Excel은 기존 방식대로
+        const url = `/api/recommendations/export/excel?batchId=${batchId}`;
+        const response = await fetch(url);
+        if (!response.ok) {
+          throw new Error('다운로드 실패');
+        }
+
+        const blob = await response.blob();
+        const downloadUrl = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = downloadUrl;
+
+        const contentDisposition = response.headers.get('content-disposition');
+        let filename = 'download.xlsx';
+        if (contentDisposition) {
+          const match = contentDisposition.match(/filename[^;=\n]*=(?:(["\']?)([^"\']*)\1|([^;\n]*);?)/);
+          if (match) {
+            filename = decodeURIComponent(match[2] || match[3]);
+          }
+        }
+
+        a.setAttribute('download', filename);
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(downloadUrl);
+        document.body.removeChild(a);
+      }
     } catch (error) {
       console.error('Download error:', error);
       alert('다운로드 중 오류가 발생했습니다');
